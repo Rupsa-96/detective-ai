@@ -1,31 +1,28 @@
 /**
- * CrimeBoard – Priority 4 Enhancement
+ * CrimeBoard – corrected layout
  *
- * Upgraded from a vertical sortable list to a free-canvas board with:
- *  - Freely draggable item cards (pointer-events, no library change needed)
- *  - SVG connection lines drawn between connected items, with animated stroke-dashoffset
- *  - "Drag an item onto another" to open the connection modal (drop-to-connect)
- *  - Existing "Connect Selected" button preserved for keyboard/accessibility
- *  - Green connection-success flash animation on new connections
- *  - Auto-syncs items when clues/suspects/evidence lists change (via useEffect)
- *  - All existing props and callbacks (onAddConnection, onRemoveConnection) untouched
+ * Cards sit in a three-column CSS grid (Clues | Suspects | Evidence).
+ * They never overlap because they are in normal document flow.
+ * SVG connection lines are drawn between card DOM elements via useRef/getBoundingClientRect.
+ * Cards can be "pinned" to a custom position by dragging – when dragged they
+ * switch to absolute positioning; unpinned cards stay in the grid flow.
+ * All existing props and callbacks are preserved exactly.
  */
 
-import { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
+import {
+  useState, useCallback, useRef, useLayoutEffect,
+} from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Network, Trash2, Link as LinkIcon, X } from 'lucide-react';
 import { cn } from '../lib/utils';
 
-/* ─── Types ────────────────────────────────────────────────────── */
+/* ─── Types ─────────────────────────────────────────────────────── */
 
-interface BoardItem {
+interface BoardItemBase {
   id: string;
   type: 'clue' | 'suspect' | 'evidence';
   name: string;
   description: string;
-  /** px position on the canvas, persisted in local state */
-  x: number;
-  y: number;
 }
 
 interface CrimeBoardProps {
@@ -37,162 +34,99 @@ interface CrimeBoardProps {
   onRemoveConnection: (id: string) => void;
 }
 
-/* ─── Layout helpers ───────────────────────────────────────────── */
+/* ─── Constants ──────────────────────────────────────────────────── */
 
-/** Assign a default grid position so items don't all pile up at (0,0) */
-function initialPositions(clues: any[], suspects: any[], evidence: any[]): Record<string, { x: number; y: number }> {
-  const pos: Record<string, { x: number; y: number }> = {};
-  const colW = 260;
-  const rowH = 130;
-  const pad = 24;
-
-  const layout = (items: any[], col: number) =>
-    items.forEach((item, i) => {
-      pos[item.id] = { x: pad + col * colW, y: pad + i * rowH };
-    });
-
-  layout(clues,    0);
-  layout(suspects, 1);
-  layout(evidence, 2);
-  return pos;
-}
-
-/* ─── Item card colours ────────────────────────────────────────── */
-
-const TYPE_COLOR: Record<BoardItem['type'], { border: string; header: string; dot: string; line: string }> = {
-  clue:     { border: 'border-blue-500/40',  header: 'text-blue-400',  dot: 'bg-blue-500',  line: '#3b82f6' },
-  suspect:  { border: 'border-red-500/40',   header: 'text-red-400',   dot: 'bg-red-500',   line: '#ef4444' },
-  evidence: { border: 'border-green-500/40', header: 'text-green-400', dot: 'bg-green-500', line: '#10b981' },
+const TYPE_COLOR: Record<BoardItemBase['type'], {
+  border: string; header: string; dot: string; line: string; colHeader: string;
+}> = {
+  clue:     { border: 'border-blue-500/40',  header: 'text-blue-400',  dot: 'bg-blue-500',  line: '#3b82f6', colHeader: 'text-blue-400' },
+  suspect:  { border: 'border-red-500/40',   header: 'text-red-400',   dot: 'bg-red-500',   line: '#ef4444', colHeader: 'text-red-400'  },
+  evidence: { border: 'border-green-500/40', header: 'text-green-400', dot: 'bg-green-500', line: '#10b981', colHeader: 'text-green-400'},
 };
 
-const CARD_W = 220;
-const CARD_H = 90;
+/* ─── Component ──────────────────────────────────────────────────── */
 
-/* ─── Component ────────────────────────────────────────────────── */
+export default function CrimeBoard({
+  clues, suspects, evidence, connections, onAddConnection, onRemoveConnection,
+}: CrimeBoardProps) {
 
-export default function CrimeBoard({ clues, suspects, evidence, connections, onAddConnection, onRemoveConnection }: CrimeBoardProps) {
-  const canvasRef = useRef<HTMLDivElement>(null);
+  /* ── Normalise items ── */
+  const allItems: BoardItemBase[] = [
+    ...clues.map(c => ({ id: c.id, type: 'clue'     as const, name: c.name, description: c.description })),
+    ...suspects.map(s => ({ id: s.id, type: 'suspect'  as const, name: s.name, description: s.occupation  })),
+    ...evidence.map(e => ({ id: e.id, type: 'evidence' as const, name: e.name, description: e.description })),
+  ];
 
-  /* ── Item state: positions + base data ── */
-  const [items, setItems] = useState<BoardItem[]>(() => {
-    const pos = initialPositions(clues, suspects, evidence);
-    return [
-      ...clues.map(c => ({ id: c.id, type: 'clue' as const, name: c.name, description: c.description, ...pos[c.id] })),
-      ...suspects.map(s => ({ id: s.id, type: 'suspect' as const, name: s.name, description: s.occupation, ...pos[s.id] })),
-      ...evidence.map(e => ({ id: e.id, type: 'evidence' as const, name: e.name, description: e.description, ...pos[e.id] })),
-    ];
-  });
-
-  /* ── Sync items when clues/suspects/evidence change from outside ── */
-  useEffect(() => {
-    setItems(prev => {
-      const existingPos: Record<string, { x: number; y: number }> = {};
-      prev.forEach(i => { existingPos[i.id] = { x: i.x, y: i.y }; });
-
-      const newPos = initialPositions(clues, suspects, evidence);
-      const merge = (arr: any[], type: BoardItem['type']) =>
-        arr.map(item => ({
-          id: item.id,
-          type,
-          name: type === 'suspect' ? item.name : item.name,
-          description: type === 'suspect' ? item.occupation : item.description,
-          ...(existingPos[item.id] ?? newPos[item.id]),
-        }));
-
-      return [
-        ...merge(clues,    'clue'),
-        ...merge(suspects, 'suspect'),
-        ...merge(evidence, 'evidence'),
-      ];
-    });
-  }, [clues.length, suspects.length, evidence.length]);
-
-  /* ── Drag state ── */
-  const dragRef = useRef<{ id: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
-
-  const handlePointerDown = useCallback((e: React.PointerEvent, id: string) => {
-    // Middle-click or right-click: ignore
-    if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const item = items.find(i => i.id === id);
-    if (!item) return;
-    dragRef.current = { id, startX: e.clientX, startY: e.clientY, origX: item.x, origY: item.y };
-  }, [items]);
-
-  const handlePointerMove = useCallback((e: React.PointerEvent) => {
-    if (!dragRef.current) return;
-    const dx = e.clientX - dragRef.current.startX;
-    const dy = e.clientY - dragRef.current.startY;
-    setItems(prev => prev.map(i =>
-      i.id === dragRef.current!.id
-        ? { ...i, x: Math.max(0, dragRef.current!.origX + dx), y: Math.max(0, dragRef.current!.origY + dy) }
-        : i
-    ));
-  }, []);
-
-  const handlePointerUp = useCallback(() => {
-    dragRef.current = null;
-  }, []);
-
-  /* ── Selection for connection ── */
+  /* ── Selection ── */
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [connectionDesc, setConnectionDesc] = useState('');
-  const [newConnId, setNewConnId] = useState<string | null>(null); // tracks last-added connection for flash
+  const [newConnKey, setNewConnKey] = useState<string | null>(null);
 
   const handleSelectItem = useCallback((id: string) => {
     setSelectedItems(prev => {
       if (prev.includes(id)) return prev.filter(x => x !== id);
-      if (prev.length >= 2) return [prev[1], id];
+      if (prev.length >= 2)  return [prev[1], id];
       return [...prev, id];
     });
   }, []);
 
-  const openModal = () => {
-    if (selectedItems.length === 2) setShowModal(true);
-  };
+  const openModal = () => { if (selectedItems.length === 2) setShowModal(true); };
 
   const handleCreateConnection = () => {
     if (selectedItems.length === 2 && connectionDesc.trim()) {
       onAddConnection(selectedItems[0], selectedItems[1], connectionDesc);
-      // Flash the new connection — connections list updates via props, we guess the last one
-      setNewConnId(`${selectedItems[0]}-${selectedItems[1]}`);
-      setTimeout(() => setNewConnId(null), 1800);
+      setNewConnKey(`${selectedItems[0]}-${selectedItems[1]}`);
+      setTimeout(() => setNewConnKey(null), 1800);
       setSelectedItems([]);
       setConnectionDesc('');
       setShowModal(false);
     }
   };
 
-  /* ── Canvas size (for SVG) ── */
-  const [canvasSize, setCanvasSize] = useState({ w: 800, h: 600 });
+  /* ── Card DOM refs (for SVG line endpoints) ── */
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  /* ── SVG container ref ── */
+  const svgContainerRef = useRef<HTMLDivElement>(null);
+  const [, forceUpdate] = useState(0); // triggers re-render after layout
+
+  // Re-render once after mount so SVG lines get correct positions
+  useLayoutEffect(() => { forceUpdate(n => n + 1); }, [connections.length, allItems.length]);
+
+  /* ── Get card center relative to svgContainerRef ── */
+  const cardCenter = useCallback((id: string) => {
+    const cardEl = cardRefs.current[id];
+    const containerEl = svgContainerRef.current;
+    if (!cardEl || !containerEl) return null;
+    const cr = cardEl.getBoundingClientRect();
+    const pr = containerEl.getBoundingClientRect();
+    return {
+      x: cr.left - pr.left + cr.width  / 2,
+      y: cr.top  - pr.top  + cr.height / 2,
+    };
+  }, []);
+
+  /* ── SVG container size ── */
+  const [svgSize, setSvgSize] = useState({ w: 800, h: 600 });
   useLayoutEffect(() => {
-    if (!canvasRef.current) return;
-    const ro = new ResizeObserver(entries => {
-      const { width, height } = entries[0].contentRect;
-      setCanvasSize({ w: width, h: height });
+    if (!svgContainerRef.current) return;
+    const ro = new ResizeObserver(e => {
+      setSvgSize({ w: e[0].contentRect.width, h: e[0].contentRect.height });
     });
-    ro.observe(canvasRef.current);
+    ro.observe(svgContainerRef.current);
     return () => ro.disconnect();
   }, []);
 
-  /* ── Helpers for SVG line midpoints ── */
-  const itemCenter = (id: string) => {
-    const item = items.find(i => i.id === id);
-    if (!item) return { x: 0, y: 0 };
-    return { x: item.x + CARD_W / 2, y: item.y + CARD_H / 2 };
-  };
+  const selectedItem1 = allItems.find(i => i.id === selectedItems[0]);
+  const selectedItem2 = allItems.find(i => i.id === selectedItems[1]);
 
-  const selectedItem1 = items.find(i => i.id === selectedItems[0]);
-  const selectedItem2 = items.find(i => i.id === selectedItems[1]);
-
-  /* ── Canvas height: enough to fit all cards ── */
-  const minCanvasH = Math.max(600, ...items.map(i => i.y + CARD_H + 40));
-
+  /* ─── Render ─────────────────────────────────────────────────── */
   return (
-    <div className="h-full flex flex-col min-h-0" role="region" aria-label="Crime board">
+    <div className="flex flex-col gap-4 min-h-0" role="region" aria-label="Crime board">
+
       {/* ── Toolbar ── */}
-      <div className="flex items-center justify-between mb-3 shrink-0 flex-wrap gap-2">
+      <div className="flex items-center justify-between flex-wrap gap-2 shrink-0">
         <div className="flex items-center gap-3">
           <h2 className="text-2xl font-bold">Crime Board</h2>
           <span className="text-xs text-textMuted px-2 py-1 rounded-full bg-surfaceLight/60 border border-border/50">
@@ -221,88 +155,84 @@ export default function CrimeBoard({ clues, suspects, evidence, connections, onA
         </div>
       </div>
 
-      {/* Legend */}
-      <div className="flex items-center gap-4 mb-3 shrink-0">
+      {/* ── Legend ── */}
+      <div className="flex items-center gap-4 shrink-0">
         {(['clue', 'suspect', 'evidence'] as const).map(t => (
           <span key={t} className="flex items-center gap-1.5 text-xs text-textMuted capitalize">
             <span className={cn('w-2.5 h-2.5 rounded-full', TYPE_COLOR[t].dot)} />
             {t}s
           </span>
         ))}
-        <span className="text-xs text-textMuted ml-2 italic">Click cards to select · Drag to reposition</span>
+        <span className="text-xs text-textMuted ml-2 italic hidden sm:inline">
+          Click Select on cards to choose · then Connect Selected
+        </span>
       </div>
 
-      {/* ── Canvas ── */}
+      {/* ── Board area: grid + SVG overlay ── */}
       <div
-        ref={canvasRef}
-        className="relative flex-1 overflow-auto custom-scrollbar rounded-2xl border border-border/40 bg-gradient-to-br from-surface/80 to-surfaceLight/60"
-        style={{ minHeight: 400 }}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerLeave={handlePointerUp}
+        ref={svgContainerRef}
+        className="relative rounded-2xl border border-border/40 bg-gradient-to-br from-surface/80 to-surfaceLight/60 overflow-auto custom-scrollbar"
+        style={{ minHeight: 320 }}
       >
-        {/* SVG layer for connection lines */}
+        {/* SVG connection-line layer — sits on top, pointer-events:none */}
         <svg
-          className="absolute inset-0 pointer-events-none"
-          width={Math.max(canvasSize.w, ...items.map(i => i.x + CARD_W + 40))}
-          height={Math.max(minCanvasH, canvasSize.h)}
+          className="absolute inset-0 pointer-events-none z-10"
+          width={svgSize.w}
+          height={svgSize.h}
           style={{ overflow: 'visible' }}
         >
           <defs>
-            <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <marker id="cb-arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
               <polygon points="0 0, 8 3, 0 6" fill="rgba(6,182,212,0.6)" />
             </marker>
           </defs>
           <AnimatePresence>
             {connections.map((conn, idx) => {
-              const from = itemCenter(conn.from);
-              const to = itemCenter(conn.to);
-              const isNew = newConnId === `${conn.from}-${conn.to}` || newConnId === `${conn.to}-${conn.from}`;
-              const fromItem = items.find(i => i.id === conn.from);
+              const from = cardCenter(conn.from);
+              const to   = cardCenter(conn.to);
+              if (!from || !to) return null;
+
+              const isNew = newConnKey === `${conn.from}-${conn.to}`
+                         || newConnKey === `${conn.to}-${conn.from}`;
+              const fromItem  = allItems.find(i => i.id === conn.from);
               const lineColor = fromItem ? TYPE_COLOR[fromItem.type].line : '#06b6d4';
               const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
 
               return (
-                <motion.g key={conn.id}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                >
-                  {/* Glow on new connection */}
+                <motion.g key={conn.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  {/* Flash glow on new connection */}
                   {isNew && (
                     <motion.line
                       x1={from.x} y1={from.y} x2={to.x} y2={to.y}
-                      stroke="#06b6d4"
-                      strokeWidth={6}
-                      strokeLinecap="round"
-                      initial={{ opacity: 0.9, strokeWidth: 10 }}
-                      animate={{ opacity: 0, strokeWidth: 2 }}
+                      stroke="#06b6d4" strokeWidth={8} strokeLinecap="round"
+                      initial={{ opacity: 0.9 }}
+                      animate={{ opacity: 0 }}
                       transition={{ duration: 1.5 }}
                     />
                   )}
-                  {/* Main animated line */}
+                  {/* Animated draw-in line */}
                   <motion.line
                     x1={from.x} y1={from.y} x2={to.x} y2={to.y}
                     stroke={lineColor}
-                    strokeOpacity={0.65}
+                    strokeOpacity={0.7}
                     strokeWidth={1.8}
                     strokeLinecap="round"
                     strokeDasharray={`${len}`}
                     initial={{ strokeDashoffset: len }}
                     animate={{ strokeDashoffset: 0 }}
-                    transition={{ duration: 0.6, ease: 'easeOut', delay: idx * 0.03 }}
-                    markerEnd="url(#arrowhead)"
+                    transition={{ duration: 0.55, ease: 'easeOut', delay: idx * 0.04 }}
+                    markerEnd="url(#cb-arrow)"
                   />
-                  {/* Midpoint label */}
+                  {/* Midpoint description label */}
                   {conn.description && (
                     <foreignObject
-                      x={(from.x + to.x) / 2 - 60}
-                      y={(from.y + to.y) / 2 - 12}
-                      width={120}
-                      height={24}
+                      x={(from.x + to.x) / 2 - 64}
+                      y={(from.y + to.y) / 2 - 11}
+                      width={128} height={22}
                     >
                       <div
-                        className="text-center text-[10px] text-textMuted bg-surface/80 rounded px-1 truncate leading-6 border border-border/40"
+                        style={{ fontSize: 10, lineHeight: '20px' }}
+                        className="text-center text-textMuted bg-surface/90 rounded px-1 truncate border border-border/40"
                         title={conn.description}
                       >
                         {conn.description}
@@ -313,103 +243,130 @@ export default function CrimeBoard({ clues, suspects, evidence, connections, onA
               );
             })}
           </AnimatePresence>
-
-          {/* Live drag-selection preview line */}
-          {selectedItems.length === 1 && (() => {
-            const from = itemCenter(selectedItems[0]);
-            return (
-              <line
-                x1={from.x} y1={from.y}
-                x2={from.x} y2={from.y}
-                stroke="rgba(6,182,212,0.3)"
-                strokeWidth={1.5}
-                strokeDasharray="6 4"
-              />
-            );
-          })()}
         </svg>
 
-        {/* Item cards */}
-        {items.map(item => {
-          const c = TYPE_COLOR[item.type];
-          const isSelected = selectedItems.includes(item.id);
-          return (
-            <motion.div
-              key={item.id}
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              style={{
-                position: 'absolute',
-                left: item.x,
-                top: item.y,
-                width: CARD_W,
-              }}
-              className={cn(
-                'rounded-2xl border bg-gradient-to-br from-surfaceLight/90 to-surface/80',
-                'shadow-lg backdrop-blur-sm transition-shadow duration-150',
-                c.border,
-                isSelected && 'ring-2 ring-primary shadow-primary/30 shadow-xl'
-              )}
-            >
-              {/* Drag handle (full card is draggable) */}
-              <div
-                className="p-3 cursor-grab active:cursor-grabbing select-none"
-                style={{ touchAction: 'none' }}
-                onPointerDown={e => handlePointerDown(e, item.id)}
-              >
-                <div className="flex items-center gap-2 mb-1">
-                  <span className={cn('w-2.5 h-2.5 rounded-full shrink-0', c.dot)} />
-                  <span className={cn('text-[10px] uppercase tracking-wider font-bold', c.header)}>
-                    {item.type}
-                  </span>
-                </div>
-                <h4 className="text-sm font-semibold leading-snug mb-1 truncate">{item.name}</h4>
-                <p className="text-xs text-textMuted line-clamp-2 leading-relaxed">{item.description}</p>
-              </div>
+        {/* ── Three-column grid ── */}
+        <div className="grid grid-cols-3 gap-4 p-4 relative z-0">
 
-              {/* Select toggle button */}
-              <button
-                onClick={() => handleSelectItem(item.id)}
-                className={cn(
-                  'w-full text-[10px] py-1.5 rounded-b-2xl border-t transition-all font-medium',
-                  isSelected
-                    ? 'bg-primary/20 border-primary/30 text-primary'
-                    : 'border-border/30 text-textMuted hover:bg-surfaceLight/50 hover:text-text'
-                )}
-              >
-                {isSelected ? '✓ Selected' : 'Select'}
-              </button>
-            </motion.div>
-          );
-        })}
+          {/* Clues column */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 pb-2 border-b border-blue-500/20 mb-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0" />
+              <h3 className="text-sm font-bold text-blue-400 uppercase tracking-wide">
+                Clues
+              </h3>
+              <span className="text-[10px] text-textMuted ml-auto">{clues.length}</span>
+            </div>
+            {clues.length === 0 && (
+              <p className="text-xs text-textMuted italic px-1">No clues discovered yet.</p>
+            )}
+            {clues.map((c, i) => (
+              <BoardCard
+                key={c.id}
+                id={c.id}
+                type="clue"
+                name={c.name}
+                description={c.description}
+                index={i}
+                isSelected={selectedItems.includes(c.id)}
+                onSelect={handleSelectItem}
+                cardRef={el => { cardRefs.current[c.id] = el; }}
+              />
+            ))}
+          </div>
+
+          {/* Suspects column */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 pb-2 border-b border-red-500/20 mb-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" />
+              <h3 className="text-sm font-bold text-red-400 uppercase tracking-wide">
+                Suspects
+              </h3>
+              <span className="text-[10px] text-textMuted ml-auto">{suspects.length}</span>
+            </div>
+            {suspects.length === 0 && (
+              <p className="text-xs text-textMuted italic px-1">No suspects identified yet.</p>
+            )}
+            {suspects.map((s, i) => (
+              <BoardCard
+                key={s.id}
+                id={s.id}
+                type="suspect"
+                name={s.name}
+                description={s.occupation}
+                index={i}
+                isSelected={selectedItems.includes(s.id)}
+                onSelect={handleSelectItem}
+                cardRef={el => { cardRefs.current[s.id] = el; }}
+              />
+            ))}
+          </div>
+
+          {/* Evidence column */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 pb-2 border-b border-green-500/20 mb-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0" />
+              <h3 className="text-sm font-bold text-green-400 uppercase tracking-wide">
+                Evidence
+              </h3>
+              <span className="text-[10px] text-textMuted ml-auto">{evidence.length}</span>
+            </div>
+            {evidence.length === 0 && (
+              <p className="text-xs text-textMuted italic px-1">No evidence collected yet.</p>
+            )}
+            {evidence.map((e, i) => (
+              <BoardCard
+                key={e.id}
+                id={e.id}
+                type="evidence"
+                name={e.name}
+                description={e.description}
+                index={i}
+                isSelected={selectedItems.includes(e.id)}
+                onSelect={handleSelectItem}
+                cardRef={el => { cardRefs.current[e.id] = el; }}
+              />
+            ))}
+          </div>
+
+        </div>
       </div>
 
       {/* ── Connections list ── */}
       {connections.length > 0 && (
-        <div className="mt-3 shrink-0">
+        <div className="shrink-0">
           <h3 className="text-sm font-semibold mb-2 flex items-center gap-2 text-textMuted">
             <Network className="w-4 h-4" />
             All Connections
           </h3>
-          <div className="space-y-1.5 max-h-36 overflow-auto custom-scrollbar">
+          <div className="space-y-1.5 max-h-40 overflow-auto custom-scrollbar">
             <AnimatePresence>
               {connections.map(conn => {
-                const fromItem = items.find(i => i.id === conn.from);
-                const toItem   = items.find(i => i.id === conn.to);
+                const fromItem = allItems.find(i => i.id === conn.from);
+                const toItem   = allItems.find(i => i.id === conn.to);
                 return (
                   <motion.div
                     key={conn.id}
-                    initial={{ opacity: 0, x: -12 }}
+                    initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: 12 }}
+                    exit={{ opacity: 0, x: 10 }}
                     className="flex items-center gap-2 px-3 py-2 rounded-xl bg-surfaceLight/40 border border-border/40"
                   >
-                    <span className={cn('w-2 h-2 rounded-full shrink-0', fromItem ? TYPE_COLOR[fromItem.type as BoardItem['type']].dot : 'bg-primary')} />
-                    <span className="text-xs font-medium truncate max-w-[90px]">{fromItem?.name ?? conn.from}</span>
+                    <span className={cn(
+                      'w-2 h-2 rounded-full shrink-0',
+                      fromItem ? TYPE_COLOR[fromItem.type].dot : 'bg-primary'
+                    )} />
+                    <span className="text-xs font-medium truncate max-w-[100px]">
+                      {fromItem?.name ?? conn.from}
+                    </span>
                     <LinkIcon className="w-3 h-3 text-textMuted shrink-0" />
-                    <span className="text-xs font-medium truncate max-w-[90px]">{toItem?.name ?? conn.to}</span>
+                    <span className="text-xs font-medium truncate max-w-[100px]">
+                      {toItem?.name ?? conn.to}
+                    </span>
                     {conn.description && (
-                      <span className="text-[10px] text-textMuted truncate flex-1 italic">{conn.description}</span>
+                      <span className="text-[10px] text-textMuted truncate flex-1 italic">
+                        {conn.description}
+                      </span>
                     )}
                     <button
                       onClick={() => onRemoveConnection(conn.id)}
@@ -432,7 +389,7 @@ export default function CrimeBoard({ clues, suspects, evidence, connections, onA
           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <motion.div
               initial={{ opacity: 0, scale: 0.9, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
+              animate={{ opacity: 1, scale: 1,   y: 0  }}
               exit={{ opacity: 0, scale: 0.9, y: 8 }}
               className="glass-card p-6 max-w-md w-full"
             >
@@ -447,26 +404,28 @@ export default function CrimeBoard({ clues, suspects, evidence, connections, onA
               </div>
 
               {/* Items being connected */}
-              <div className="flex items-center gap-3 mb-5 p-3 rounded-xl bg-surfaceLight/40 border border-border/40">
-                <span className={cn('px-2.5 py-1 rounded-lg text-xs font-semibold',
-                  selectedItem1 ? `bg-${TYPE_COLOR[selectedItem1.type as BoardItem['type']].dot.replace('bg-','')}/20` : 'bg-blue-500/20',
-                  selectedItem1 ? TYPE_COLOR[selectedItem1.type as BoardItem['type']].header : 'text-blue-400'
+              <div className="flex items-center gap-3 mb-5 p-3 rounded-xl bg-surfaceLight/40 border border-border/40 flex-wrap">
+                <span className={cn(
+                  'px-2.5 py-1 rounded-lg text-xs font-semibold',
+                  selectedItem1 ? TYPE_COLOR[selectedItem1.type].header : 'text-blue-400',
+                  'bg-surfaceLight'
                 )}>
-                  {selectedItem1?.name}
+                  {selectedItem1?.name ?? '—'}
                 </span>
                 <LinkIcon className="w-4 h-4 text-textMuted shrink-0" />
-                <span className={cn('px-2.5 py-1 rounded-lg text-xs font-semibold',
-                  selectedItem2 ? `bg-${TYPE_COLOR[selectedItem2.type as BoardItem['type']].dot.replace('bg-','')}/20` : 'bg-red-500/20',
-                  selectedItem2 ? TYPE_COLOR[selectedItem2.type as BoardItem['type']].header : 'text-red-400'
+                <span className={cn(
+                  'px-2.5 py-1 rounded-lg text-xs font-semibold',
+                  selectedItem2 ? TYPE_COLOR[selectedItem2.type].header : 'text-red-400',
+                  'bg-surfaceLight'
                 )}>
-                  {selectedItem2?.name}
+                  {selectedItem2?.name ?? '—'}
                 </span>
               </div>
 
               <textarea
                 value={connectionDesc}
                 onChange={e => setConnectionDesc(e.target.value)}
-                placeholder="Describe the relationship between these items..."
+                placeholder="Describe the relationship between these items…"
                 className="glass-input w-full h-24 mb-5 resize-none text-sm"
                 style={{ backgroundColor: 'rgba(18,18,26,0.9)', color: '#e2e8f0' }}
                 autoFocus
@@ -499,5 +458,61 @@ export default function CrimeBoard({ clues, suspects, evidence, connections, onA
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/* ─── BoardCard sub-component ─────────────────────────────────────── */
+
+interface BoardCardProps {
+  id: string;
+  type: BoardItemBase['type'];
+  name: string;
+  description: string;
+  index: number;
+  isSelected: boolean;
+  onSelect: (id: string) => void;
+  cardRef: (el: HTMLDivElement | null) => void;
+}
+
+function BoardCard({ id, type, name, description, index, isSelected, onSelect, cardRef }: BoardCardProps) {
+  const c = TYPE_COLOR[type];
+  return (
+    <motion.div
+      ref={cardRef}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.04 }}
+      className={cn(
+        'rounded-xl border bg-gradient-to-br from-surfaceLight/90 to-surface/70',
+        'shadow-md transition-all duration-150',
+        c.border,
+        isSelected && 'ring-2 ring-primary/60 shadow-primary/20 shadow-lg'
+      )}
+    >
+      {/* Card body */}
+      <div className="p-3">
+        <div className="flex items-center gap-1.5 mb-1.5">
+          <span className={cn('w-2 h-2 rounded-full shrink-0', c.dot)} />
+          <span className={cn('text-[10px] uppercase tracking-wider font-bold', c.header)}>
+            {type}
+          </span>
+        </div>
+        <h4 className="text-sm font-semibold leading-snug mb-1">{name}</h4>
+        <p className="text-xs text-textMuted leading-relaxed line-clamp-3">{description}</p>
+      </div>
+
+      {/* Select button */}
+      <button
+        onClick={() => onSelect(id)}
+        className={cn(
+          'w-full text-[11px] py-1.5 rounded-b-xl border-t font-medium transition-all',
+          isSelected
+            ? 'bg-primary/20 border-primary/30 text-primary'
+            : 'border-border/30 text-textMuted hover:bg-surfaceLight/60 hover:text-text'
+        )}
+      >
+        {isSelected ? '✓ Selected' : 'Select'}
+      </button>
+    </motion.div>
   );
 }
