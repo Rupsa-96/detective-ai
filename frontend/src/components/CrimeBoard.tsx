@@ -9,9 +9,7 @@
  * All existing props and callbacks are preserved exactly.
  */
 
-import {
-  useState, useCallback, useRef, useLayoutEffect,
-} from 'react';
+import { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Network, Trash2, Link as LinkIcon, X } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -61,6 +59,7 @@ export default function CrimeBoard({
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [connectionDesc, setConnectionDesc] = useState('');
+  // Flash highlight in the connections list when a new one is added
   const [newConnKey, setNewConnKey] = useState<string | null>(null);
 
   const handleSelectItem = useCallback((id: string) => {
@@ -84,39 +83,8 @@ export default function CrimeBoard({
     }
   };
 
-  /* ── Card DOM refs (for SVG line endpoints) ── */
-  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
-
-  /* ── SVG container ref ── */
-  const svgContainerRef = useRef<HTMLDivElement>(null);
-  const [, forceUpdate] = useState(0); // triggers re-render after layout
-
-  // Re-render once after mount so SVG lines get correct positions
-  useLayoutEffect(() => { forceUpdate(n => n + 1); }, [connections.length, allItems.length]);
-
-  /* ── Get card center relative to svgContainerRef ── */
-  const cardCenter = useCallback((id: string) => {
-    const cardEl = cardRefs.current[id];
-    const containerEl = svgContainerRef.current;
-    if (!cardEl || !containerEl) return null;
-    const cr = cardEl.getBoundingClientRect();
-    const pr = containerEl.getBoundingClientRect();
-    return {
-      x: cr.left - pr.left + cr.width  / 2,
-      y: cr.top  - pr.top  + cr.height / 2,
-    };
-  }, []);
-
-  /* ── SVG container size ── */
-  const [svgSize, setSvgSize] = useState({ w: 800, h: 600 });
-  useLayoutEffect(() => {
-    if (!svgContainerRef.current) return;
-    const ro = new ResizeObserver(e => {
-      setSvgSize({ w: e[0].contentRect.width, h: e[0].contentRect.height });
-    });
-    ro.observe(svgContainerRef.current);
-    return () => ro.disconnect();
-  }, []);
+  /* ── SVG container ref (kept for future use) ── */
+  const svgContainerRef = { current: null as HTMLDivElement | null };
 
   const selectedItem1 = allItems.find(i => i.id === selectedItems[0]);
   const selectedItem2 = allItems.find(i => i.id === selectedItems[1]);
@@ -168,83 +136,12 @@ export default function CrimeBoard({
         </span>
       </div>
 
-      {/* ── Board area: grid + SVG overlay ── */}
+      {/* ── Board area: three-column grid ── */}
       <div
         ref={svgContainerRef}
-        className="relative rounded-2xl border border-border/40 bg-gradient-to-br from-surface/80 to-surfaceLight/60 overflow-auto custom-scrollbar"
+        className="rounded-2xl border border-border/40 bg-gradient-to-br from-surface/80 to-surfaceLight/60 overflow-auto custom-scrollbar"
         style={{ minHeight: 320 }}
       >
-        {/* SVG connection-line layer — sits on top, pointer-events:none */}
-        <svg
-          className="absolute inset-0 pointer-events-none z-10"
-          width={svgSize.w}
-          height={svgSize.h}
-          style={{ overflow: 'visible' }}
-        >
-          <defs>
-            <marker id="cb-arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
-              <polygon points="0 0, 8 3, 0 6" fill="rgba(6,182,212,0.6)" />
-            </marker>
-          </defs>
-          <AnimatePresence>
-            {connections.map((conn, idx) => {
-              const from = cardCenter(conn.from);
-              const to   = cardCenter(conn.to);
-              if (!from || !to) return null;
-
-              const isNew = newConnKey === `${conn.from}-${conn.to}`
-                         || newConnKey === `${conn.to}-${conn.from}`;
-              const fromItem  = allItems.find(i => i.id === conn.from);
-              const lineColor = fromItem ? TYPE_COLOR[fromItem.type].line : '#06b6d4';
-              const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-
-              return (
-                <motion.g key={conn.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  {/* Flash glow on new connection */}
-                  {isNew && (
-                    <motion.line
-                      x1={from.x} y1={from.y} x2={to.x} y2={to.y}
-                      stroke="#06b6d4" strokeWidth={8} strokeLinecap="round"
-                      initial={{ opacity: 0.9 }}
-                      animate={{ opacity: 0 }}
-                      transition={{ duration: 1.5 }}
-                    />
-                  )}
-                  {/* Animated draw-in line */}
-                  <motion.line
-                    x1={from.x} y1={from.y} x2={to.x} y2={to.y}
-                    stroke={lineColor}
-                    strokeOpacity={0.7}
-                    strokeWidth={1.8}
-                    strokeLinecap="round"
-                    strokeDasharray={`${len}`}
-                    initial={{ strokeDashoffset: len }}
-                    animate={{ strokeDashoffset: 0 }}
-                    transition={{ duration: 0.55, ease: 'easeOut', delay: idx * 0.04 }}
-                    markerEnd="url(#cb-arrow)"
-                  />
-                  {/* Midpoint description label */}
-                  {conn.description && (
-                    <foreignObject
-                      x={(from.x + to.x) / 2 - 64}
-                      y={(from.y + to.y) / 2 - 11}
-                      width={128} height={22}
-                    >
-                      <div
-                        style={{ fontSize: 10, lineHeight: '20px' }}
-                        className="text-center text-textMuted bg-surface/90 rounded px-1 truncate border border-border/40"
-                        title={conn.description}
-                      >
-                        {conn.description}
-                      </div>
-                    </foreignObject>
-                  )}
-                </motion.g>
-              );
-            })}
-          </AnimatePresence>
-        </svg>
-
         {/* ── Three-column grid ── */}
         <div className="grid grid-cols-3 gap-4 p-4 relative z-0">
 
@@ -270,7 +167,6 @@ export default function CrimeBoard({
                 index={i}
                 isSelected={selectedItems.includes(c.id)}
                 onSelect={handleSelectItem}
-                cardRef={el => { cardRefs.current[c.id] = el; }}
               />
             ))}
           </div>
@@ -297,7 +193,6 @@ export default function CrimeBoard({
                 index={i}
                 isSelected={selectedItems.includes(s.id)}
                 onSelect={handleSelectItem}
-                cardRef={el => { cardRefs.current[s.id] = el; }}
               />
             ))}
           </div>
@@ -324,7 +219,6 @@ export default function CrimeBoard({
                 index={i}
                 isSelected={selectedItems.includes(e.id)}
                 onSelect={handleSelectItem}
-                cardRef={el => { cardRefs.current[e.id] = el; }}
               />
             ))}
           </div>
@@ -350,7 +244,12 @@ export default function CrimeBoard({
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 10 }}
-                    className="flex items-center gap-2 px-3 py-2 rounded-xl bg-surfaceLight/40 border border-border/40"
+                    className={cn(
+                      'flex items-center gap-2 px-3 py-2 rounded-xl border transition-colors',
+                      (newConnKey === `${conn.from}-${conn.to}` || newConnKey === `${conn.to}-${conn.from}`)
+                        ? 'bg-primary/15 border-primary/40'
+                        : 'bg-surfaceLight/40 border-border/40'
+                    )}
                   >
                     <span className={cn(
                       'w-2 h-2 rounded-full shrink-0',
@@ -471,14 +370,12 @@ interface BoardCardProps {
   index: number;
   isSelected: boolean;
   onSelect: (id: string) => void;
-  cardRef: (el: HTMLDivElement | null) => void;
 }
 
-function BoardCard({ id, type, name, description, index, isSelected, onSelect, cardRef }: BoardCardProps) {
+function BoardCard({ id, type, name, description, index, isSelected, onSelect }: BoardCardProps) {
   const c = TYPE_COLOR[type];
   return (
     <motion.div
-      ref={cardRef}
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.04 }}
