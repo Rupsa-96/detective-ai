@@ -13,6 +13,7 @@ interface GameStore {
   error: string | null;
   lastPlayerFetch: number;
   lastCasesFetch: number;
+  theme: 'dark' | 'light';
 
   setPlayer: (player: Player | null) => void;
   setCurrentGame: (game: GameState | null) => void;
@@ -22,6 +23,7 @@ interface GameStore {
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
   clearError: () => void;
+  setTheme: (theme: 'dark' | 'light') => void;
   refreshPlayer: (playerId: string, force?: boolean) => Promise<Player | null>;
   refreshDashboard: (playerId: string, force?: boolean) => Promise<void>;
 }
@@ -40,6 +42,7 @@ export const useGameStore = create<GameStore>()(
       error: null,
       lastPlayerFetch: 0,
       lastCasesFetch: 0,
+      theme: 'dark',
 
       setPlayer: (player) => set({ player }),
       setCurrentGame: (game) => set({ currentGame: game }),
@@ -49,6 +52,16 @@ export const useGameStore = create<GameStore>()(
       setLoading: (isLoading) => set({ isLoading }),
       setError: (error) => set({ error }),
       clearError: () => set({ error: null }),
+
+      setTheme: (theme) => {
+        // Apply immediately to <html> element
+        if (theme === 'light') {
+          document.documentElement.classList.add('light');
+        } else {
+          document.documentElement.classList.remove('light');
+        }
+        set({ theme });
+      },
 
       refreshPlayer: async (playerId, force = false) => {
         const { lastPlayerFetch } = get();
@@ -76,6 +89,7 @@ export const useGameStore = create<GameStore>()(
         player: state.player,
         currentGame: state.currentGame,
         currentCase: state.currentCase,
+        theme: state.theme,
       }),
     }
   )

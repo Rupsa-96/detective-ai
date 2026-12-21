@@ -179,3 +179,94 @@
     text-wrap: balance;
   }
 }
+
+/* ── Light theme ────────────────────────────────────────────────── */
+/* Applied when <html class="light"> is set */
+html.light {
+  --color-background:   #f0f4f8;
+  --color-surface:      #ffffff;
+  --color-surfaceLight: #e8edf3;
+  --color-text:         #0f172a;
+  --color-textMuted:    #475569;
+  --color-border:       #cbd5e1;
+  --color-primary:      #0891b2;
+  --color-accent:       #2563eb;
+}
+
+html.light body {
+  background-color: #f0f4f8;
+  color: #0f172a;
+}
+
+html.light .glass,
+html.light .glass-premium,
+html.light .glass-card {
+  background: linear-gradient(135deg, rgba(255,255,255,0.90), rgba(240,244,248,0.85)) !important;
+  border-color: rgba(203,213,225,0.7) !important;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.05) !important;
+  backdrop-filter: blur(16px);
+}
+
+html.light .glass-button {
+  background: linear-gradient(135deg, rgba(255,255,255,0.90), rgba(240,244,248,0.85)) !important;
+  border-color: rgba(203,213,225,0.7) !important;
+  color: #0f172a !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08) !important;
+}
+
+html.light .glass-button:hover {
+  border-color: rgba(8,145,178,0.5) !important;
+  box-shadow: 0 4px 16px rgba(8,145,178,0.15) !important;
+}
+
+html.light .glass-input {
+  background: rgba(255,255,255,0.9) !important;
+  border-color: rgba(203,213,225,0.8) !important;
+  color: #0f172a !important;
+}
+
+html.light .glass-input::placeholder {
+  color: #94a3b8 !important;
+}
+
+html.light .gradient-text {
+  background-image: linear-gradient(to right, #0891b2, #2563eb, #0891b2) !important;
+}
+
+html.light .text-textMuted {
+  color: #475569 !important;
+}
+
+html.light .text-text {
+  color: #0f172a !important;
+}
+
+html.light .bg-background {
+  background-color: #f0f4f8 !important;
+}
+
+html.light .bg-surface {
+  background-color: #ffffff !important;
+}
+
+html.light .bg-surfaceLight {
+  background-color: #e8edf3 !important;
+}
+
+html.light .border-border {
+  border-color: #cbd5e1 !important;
+}
+
+html.light .custom-scrollbar::-webkit-scrollbar-track {
+  background: #e8edf3;
+}
+
+html.light .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(8,145,178,0.4);
+}
+
+/* CinematicBackground hidden in light mode */
+html.light canvas {
+  opacity: 0.08 !important;
+}
+

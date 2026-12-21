@@ -8,8 +8,15 @@ import { playerApi } from '../lib/api';
 
 export default function Settings() {
   const navigate = useNavigate();
-  const { player, setPlayer } = useGameStore();
-  const [settings, setSettings] = useState(player?.settings || {
+  const { player, setPlayer, theme, setTheme } = useGameStore();
+  const [settings, setSettings] = useState<{
+    difficulty: 'easy' | 'medium' | 'hard' | 'expert';
+    soundEnabled: boolean;
+    musicEnabled: boolean;
+    autoSave: boolean;
+    notifications: boolean;
+    theme: 'dark' | 'light';
+  }>(player?.settings || {
     difficulty: 'medium',
     soundEnabled: true,
     musicEnabled: true,
@@ -24,9 +31,7 @@ export default function Settings() {
 
     setIsSaving(true);
     try {
-      await playerApi.update(player.id, {
-        settings,
-      });
+      await playerApi.update(player.id, { settings });
       setPlayer({ ...player, settings });
       alert('Settings saved!');
     } catch (error) {
@@ -37,8 +42,14 @@ export default function Settings() {
     }
   };
 
-  const toggleSetting = (key: keyof typeof settings) => {
-    setSettings({ ...settings, [key]: !settings[key as any] });
+  const toggleSetting = (key: 'soundEnabled' | 'musicEnabled' | 'autoSave' | 'notifications') => {
+    setSettings({ ...settings, [key]: !settings[key] });
+  };
+
+  // Apply theme change instantly — no need to wait for Save
+  const handleThemeChange = (newTheme: 'dark' | 'light') => {
+    setSettings({ ...settings, theme: newTheme });
+    setTheme(newTheme);
   };
 
   return (
@@ -188,20 +199,20 @@ export default function Settings() {
             <h2 className="text-xl font-semibold mb-4">Theme</h2>
             <div className="flex gap-4">
               <button
-                onClick={() => setSettings({ ...settings, theme: 'dark' })}
+                onClick={() => handleThemeChange('dark')}
                 className={cn(
                   'glass-button flex-1 flex items-center justify-center gap-2',
-                  settings.theme === 'dark' && 'bg-primary/20 border-primary'
+                  theme === 'dark' && 'bg-primary/20 border-primary'
                 )}
               >
                 <Moon className="w-5 h-5" />
                 Dark
               </button>
               <button
-                onClick={() => setSettings({ ...settings, theme: 'light' })}
+                onClick={() => handleThemeChange('light')}
                 className={cn(
                   'glass-button flex-1 flex items-center justify-center gap-2',
-                  settings.theme === 'light' && 'bg-primary/20 border-primary'
+                  theme === 'light' && 'bg-primary/20 border-primary'
                 )}
               >
                 <Sun className="w-5 h-5" />

@@ -1,8 +1,9 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import CinematicBackground from './components/CinematicBackground'
 import LoadingScreen from './components/LoadingScreen'
+import { useGameStore } from './lib/store'
 
 // Lazy load pages for code splitting
 const HomePage = lazy(() => import('./pages/HomePage'))
@@ -12,6 +13,17 @@ const Settings = lazy(() => import('./pages/Settings'))
 const MemoryDashboard = lazy(() => import('./pages/MemoryDashboard'))
 
 function App() {
+  const theme = useGameStore((s) => s.theme);
+
+  // Apply theme class to <html> on mount and whenever theme changes
+  useEffect(() => {
+    if (theme === 'light') {
+      document.documentElement.classList.add('light');
+    } else {
+      document.documentElement.classList.remove('light');
+    }
+  }, [theme]);
+
   return (
     <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <CinematicBackground />
