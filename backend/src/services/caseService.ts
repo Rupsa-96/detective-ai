@@ -107,7 +107,7 @@ export class CaseService {
 
         // Validate case before returning
         const validation = validateCase(candidate);
-        if (!validation.isValid) {
+        if (!validation.valid) {
           logger.warn('Case validation failed, regenerating...', { 
             caseId: candidate.id, 
             errors: validation.errors 

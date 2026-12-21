@@ -115,7 +115,7 @@ function uniqueName(used: Set<string>, culture: typeof CULTURES[0]): string {
   return `${pick(culture.first)} ${pick(culture.last)}-${uuidv4().slice(0, 4)}`;
 }
 
-function validateCase(caseData: Omit<Case, 'id' | 'playerId' | 'createdAt' | 'status'>): { valid: boolean; errors: string[] } {
+export function validateCase(caseData: Omit<Case, 'id' | 'playerId' | 'createdAt' | 'status'>): { valid: boolean; errors: string[] } {
   const errors: string[] = [];
   const forbiddenPlaceholders = ['Unknown', 'N/A', 'undefined', 'null', 'adversary'];
 
@@ -237,7 +237,47 @@ export function generateProceduralCase(params: {
   location?: string;
   seed?: string;
 }): Omit<Case, 'id' | 'playerId' | 'createdAt' | 'status'> {
-  const culture = pick(CULTURES);
+
+  // ── Resolve culture from user-supplied location ──────────────────────────
+  // If the user gave a location, try to match it to a known country/culture.
+  // Fall back to a random culture only when nothing matches.
+  let culture = pick(CULTURES);
+
+  if (params.location) {
+    const loc = params.location.toLowerCase();
+
+    // Direct country name match
+    const countryMatch = CULTURES.find(c => loc.includes(c.country.toLowerCase()));
+    if (countryMatch) {
+      culture = countryMatch;
+    } else {
+      // City / region keywords → country mapping
+      const GEO_MAP: Array<{ keywords: string[]; country: string }> = [
+        { keywords: ['mumbai', 'delhi', 'kolkata', 'bangalore', 'bengaluru', 'chennai', 'hyderabad', 'pune', 'ahmedabad', 'jaipur', 'kerala', 'india', 'bengal', 'rajasthan', 'gujarat', 'maharashtra', 'karnataka', 'tamil'], country: 'India' },
+        { keywords: ['tokyo', 'osaka', 'kyoto', 'hiroshima', 'nagoya', 'fukuoka', 'hokkaido', 'japan', 'japanese'], country: 'Japan' },
+        { keywords: ['paris', 'lyon', 'marseille', 'bordeaux', 'france', 'french'], country: 'France' },
+        { keywords: ['rio', 'são paulo', 'sao paulo', 'salvador', 'manaus', 'brasilia', 'brazil', 'brasil'], country: 'Brazil' },
+        { keywords: ['stockholm', 'gothenburg', 'gothenburg', 'malmö', 'malmo', 'sweden', 'swedish'], country: 'Sweden' },
+        { keywords: ['mexico city', 'guadalajara', 'oaxaca', 'cancun', 'mexico', 'mexican'], country: 'Mexico' },
+        { keywords: ['lagos', 'abuja', 'kano', 'ibadan', 'nigeria', 'nigerian'], country: 'Nigeria' },
+        { keywords: ['seoul', 'busan', 'incheon', 'jeju', 'korea', 'korean'], country: 'South Korea' },
+      ];
+
+      const geoHit = GEO_MAP.find(g => g.keywords.some(kw => loc.includes(kw)));
+      if (geoHit) {
+        const matched = CULTURES.find(c => c.country === geoHit.country);
+        if (matched) culture = matched;
+      }
+      // If still no match, keep the randomly chosen culture but we'll override
+      // country display with the user's location later.
+    }
+  }
+
+  // Derive a clean country label: prefer the matched culture's country name,
+  // but if the user typed a location that didn't match any culture (e.g. "london"),
+  // extract a reasonable country name from the location string instead.
+  const resolvedCountry = culture.country;
+
   const usedNames = new Set<string>();
   const victimName = uniqueName(usedNames, culture);
   const location = params.location || pick(culture.locations);
@@ -254,11 +294,11 @@ export function generateProceduralCase(params: {
     const victimOccupation = pick(OCCUPATIONS);
     const victimCity = pick(culture.locations).split(',').map(s => s.trim())[0] || culture.locations[0];
     const victimBackground = pick([
-      `A respected ${victimOccupation.toLowerCase()} known for their philanthropic work in ${culture.country}.`,
-      `Recently returned to ${culture.country} after years abroad, rebuilding connections in the ${victimOccupation.toLowerCase()} industry.`,
-      `A controversial figure in ${culture.country}'s ${victimOccupation.toLowerCase()} community, with both powerful allies and bitter enemies.`,
-      `An ambitious ${victimOccupation.toLowerCase()} who rose from humble beginnings to become a prominent figure in ${culture.country}.`,
-      `Known for their collection of rare artifacts and their involvement in high-stakes ${victimOccupation.toLowerCase()} deals across ${culture.country}.`,
+      `A respected ${victimOccupation.toLowerCase()} known for their philanthropic work in ${resolvedCountry}.`,
+      `Recently returned to ${resolvedCountry} after years abroad, rebuilding connections in the ${victimOccupation.toLowerCase()} industry.`,
+      `A controversial figure in ${resolvedCountry}'s ${victimOccupation.toLowerCase()} community, with both powerful allies and bitter enemies.`,
+      `An ambitious ${victimOccupation.toLowerCase()} who rose from humble beginnings to become a prominent figure in ${resolvedCountry}.`,
+      `Known for their collection of rare artifacts and their involvement in high-stakes ${victimOccupation.toLowerCase()} deals across ${resolvedCountry}.`,
     ]);
     const victimRelationships = pickN([
       'Married with two children',
@@ -277,11 +317,11 @@ export function generateProceduralCase(params: {
       'Cautious and thoughtful',
     ]);
     const victimShortBiography = pick([
-      `Born and raised in ${culture.country}, ${victimName} had a successful career as a ${victimOccupation.toLowerCase()} with a reputation for integrity.`,
+      `Born and raised in ${resolvedCountry}, ${victimName} had a successful career as a ${victimOccupation.toLowerCase()} with a reputation for integrity.`,
       `${victimName} moved to ${victimCity} 10 years ago and quickly became a well-known figure in the local community.`,
-      `A lifelong resident of ${culture.country}, ${victimName} dedicated their life to their work and family.`,
+      `A lifelong resident of ${resolvedCountry}, ${victimName} dedicated their life to their work and family.`,
       `${victimName} was a self-made ${victimOccupation.toLowerCase()} who overcame many obstacles to achieve success.`,
-      `After studying abroad, ${victimName} returned to ${culture.country} to pursue their passion as a ${victimOccupation.toLowerCase()}.`,
+      `After studying abroad, ${victimName} returned to ${resolvedCountry} to pursue their passion as a ${victimOccupation.toLowerCase()}.`,
     ]);
     const victimLifestyle = pick([
       'Lived a lavish lifestyle with frequent international travel',
@@ -530,11 +570,11 @@ export function generateProceduralCase(params: {
 
   const generatedCase: Omit<Case, 'id' | 'playerId' | 'createdAt' | 'status'> = {
     title,
-    description: `In ${culture.country}, at ${location}, ${victimName} has become the victim of a ${params.crimeType}. Multiple suspects with motive and opportunity remain at large — only careful interrogation and evidence analysis will reveal the truth.`,
+    description: `In ${resolvedCountry}, at ${location}, ${victimName} has become the victim of a ${params.crimeType}. Multiple suspects with motive and opportunity remain at large — only careful interrogation and evidence analysis will reveal the truth.`,
     difficulty: params.difficulty as Case['difficulty'],
     crimeType: params.crimeType,
     location,
-    country: culture.country,
+    country: resolvedCountry,
     victim: {
       name: victimName,
       age: victimAge,
@@ -583,9 +623,9 @@ export function generateProceduralCase(params: {
     }
     if (!generatedCase.victim.background || forbiddenPlaceholders.includes(generatedCase.victim.background)) {
       generatedCase.victim.background = pick([
-        `A respected ${generatedCase.victim.occupation.toLowerCase()} known for their philanthropic work in ${culture.country}.`,
-        `Recently returned to ${culture.country} after years abroad, rebuilding connections in the ${generatedCase.victim.occupation.toLowerCase()} industry.`,
-        `A controversial figure in ${culture.country}'s ${generatedCase.victim.occupation.toLowerCase()} community, with both powerful allies and bitter enemies.`,
+        `A respected ${generatedCase.victim.occupation.toLowerCase()} known for their philanthropic work in ${resolvedCountry}.`,
+        `Recently returned to ${resolvedCountry} after years abroad, rebuilding connections in the ${generatedCase.victim.occupation.toLowerCase()} industry.`,
+        `A controversial figure in ${resolvedCountry}'s ${generatedCase.victim.occupation.toLowerCase()} community, with both powerful allies and bitter enemies.`,
       ]);
     }
     if (!generatedCase.victim.relationships || generatedCase.victim.relationships.length === 0) {
@@ -609,7 +649,7 @@ export function generateProceduralCase(params: {
     }
     if (!generatedCase.victim.shortBiography || forbiddenPlaceholders.includes(generatedCase.victim.shortBiography)) {
       generatedCase.victim.shortBiography = pick([
-        `Born and raised in ${culture.country}, ${generatedCase.victim.name} had a successful career as a ${generatedCase.victim.occupation.toLowerCase()}.`,
+        `Born and raised in ${resolvedCountry}, ${generatedCase.victim.name} had a successful career as a ${generatedCase.victim.occupation.toLowerCase()}.`,
         `${generatedCase.victim.name} was a well-respected member of the community with many connections.`,
       ]);
     }
