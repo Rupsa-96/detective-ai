@@ -1,10 +1,15 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Search, MessageSquare, FileText, Network, Map,
   Save, Lightbulb, ArrowLeft, Loader2,
+  Fingerprint, Camera, FlaskConical, Scroll, Package,
+  Dna, Wrench, BookOpen, Shield, Microscope,
+  CheckCircle2, Lock,
 } from 'lucide-react';
+import { AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/utils';
 import { useGameStore, useCurrentGame, useCurrentCase } from '../lib/store';
 import { gameApi, caseApi } from '../lib/api';
@@ -396,36 +401,52 @@ export default function GameInterface() {
       )}
 
       <div className="flex-1 flex overflow-hidden p-4 gap-4">
-        <nav className="glass-card p-4 flex flex-col gap-2 w-64">
-          {[
-            { id: 'investigation', icon: Search, label: 'Investigation' },
-            { id: 'interrogation', icon: MessageSquare, label: 'Interrogation' },
-            { id: 'board', icon: Network, label: 'Crime Board' },
-            { id: 'evidence', icon: FileText, label: 'Evidence' },
-            { id: 'timeline', icon: Map, label: 'Timeline' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as typeof activeTab)}
-              className={cn(
-                'glass-button flex items-center gap-3 justify-start',
-                activeTab === tab.id && 'bg-primary/20 border-primary'
-              )}
-            >
-              <tab.icon className="w-5 h-5" />
-              {tab.label}
-            </button>
-          ))}
+        {/* ── Sidebar ─────────────────────────────────────────── */}
+        <nav className="glass-card flex flex-col w-72 lg:w-80 shrink-0 overflow-hidden">
+          {/* Tab navigation – fixed at top */}
+          <div className="p-3 space-y-1 border-b border-border/60 shrink-0">
+            {[
+              { id: 'investigation', icon: Search,       label: 'Investigation' },
+              { id: 'interrogation', icon: MessageSquare, label: 'Interrogation' },
+              { id: 'board',         icon: Network,       label: 'Crime Board'   },
+              { id: 'evidence',      icon: FileText,      label: 'Evidence'      },
+              { id: 'timeline',      icon: Map,           label: 'Timeline'      },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                className={cn(
+                  'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium',
+                  'transition-all duration-200 text-left',
+                  activeTab === tab.id
+                    ? 'bg-primary/20 border border-primary/50 text-primary shadow-sm shadow-primary/10'
+                    : 'border border-transparent text-textMuted hover:text-text hover:bg-surfaceLight/50 hover:border-border/50'
+                )}
+              >
+                <tab.icon className={cn(
+                  'w-4 h-4 shrink-0',
+                  activeTab === tab.id ? 'text-primary' : 'text-textMuted'
+                )} />
+                <span>{tab.label}</span>
+                {activeTab === tab.id && (
+                  <div className="ml-auto w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                )}
+              </button>
+            ))}
+          </div>
 
-          <AccusationPanel
-            status={investigationStatus}
-            selectedSuspectId={selectedAccusationSuspect}
-            onSelectSuspect={setSelectedAccusationSuspect}
-            onSubmit={handleSubmitAccusation}
-            isSubmitting={isSubmittingAccusation}
-            caseClosed={caseClosed}
-            result={accusationResult}
-          />
+          {/* Accusation panel – scrollable */}
+          <div className="flex-1 overflow-y-auto custom-scrollbar sidebar-scrollbar px-3 py-3 min-h-0">
+            <AccusationPanel
+              status={investigationStatus}
+              selectedSuspectId={selectedAccusationSuspect}
+              onSelectSuspect={setSelectedAccusationSuspect}
+              onSubmit={handleSubmitAccusation}
+              isSubmitting={isSubmittingAccusation}
+              caseClosed={caseClosed}
+              result={accusationResult}
+            />
+          </div>
         </nav>
 
         <main className="flex-1 glass-card p-6 overflow-auto custom-scrollbar">
@@ -609,36 +630,114 @@ export default function GameInterface() {
 
           {activeTab === 'evidence' && (
             <div className="space-y-6">
-              <h2 className="text-2xl font-bold mb-4">Evidence Locker</h2>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-2xl font-bold">Evidence Locker</h2>
+                <div className="flex items-center gap-3 text-sm text-textMuted">
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-success" />
+                    {currentGame.collectedEvidence.length} collected
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Lock className="w-4 h-4 text-textMuted" />
+                    {currentCase.evidence.length - currentGame.collectedEvidence.length} pending
+                  </span>
+                </div>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {currentCase.evidence.map((evidence) => (
-                  <motion.div
-                    key={evidence.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className={cn(
-                      'glass-card p-4',
-                      !currentGame.collectedEvidence.includes(evidence.id) && 'cursor-pointer hover:scale-105'
-                    )}
-                    onClick={() =>
-                      !currentGame.collectedEvidence.includes(evidence.id) &&
-                      handleCollectEvidence(evidence.id)
-                    }
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="px-2 py-1 rounded text-xs bg-primary/20 text-primary">
-                        {evidence.type}
-                      </span>
-                      {currentGame.collectedEvidence.includes(evidence.id) ? (
-                        <span className="text-success text-sm">Collected</span>
-                      ) : (
-                        <span className="text-xs text-textMuted">Click to collect</span>
-                      )}
-                    </div>
-                    <h3 className="font-semibold mb-2">{evidence.name}</h3>
-                    <p className="text-sm text-textMuted">{evidence.description}</p>
-                  </motion.div>
-                ))}
+                <AnimatePresence>
+                  {currentCase.evidence.map((evidence, idx) => {
+                    const isCollected = currentGame.collectedEvidence.includes(evidence.id);
+                    return (
+                      <motion.div
+                        key={evidence.id}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: idx * 0.04 }}
+                        layout
+                        className={cn(
+                          'relative rounded-2xl border overflow-hidden transition-all duration-300 group',
+                          isCollected
+                            ? 'border-success/30 bg-gradient-to-br from-surfaceLight/80 to-surface/60'
+                            : 'border-border/60 bg-gradient-to-br from-surfaceLight/50 to-surface/40 cursor-pointer hover:border-primary/40 hover:shadow-md hover:shadow-primary/10 hover:-translate-y-0.5'
+                        )}
+                        onClick={() =>
+                          !isCollected && handleCollectEvidence(evidence.id)
+                        }
+                        whileHover={!isCollected ? { scale: 1.015 } : {}}
+                        whileTap={!isCollected ? { scale: 0.98 } : {}}
+                      >
+                        {/* Collection flash overlay */}
+                        {isCollected && (
+                          <motion.div
+                            className="absolute inset-0 bg-success/10 pointer-events-none rounded-2xl"
+                            initial={{ opacity: 0.6 }}
+                            animate={{ opacity: 0 }}
+                            transition={{ duration: 1.2 }}
+                          />
+                        )}
+
+                        <div className="p-4">
+                          {/* Top row: icon + status badge */}
+                          <div className="flex items-start justify-between mb-3">
+                            <div className={cn(
+                              'w-10 h-10 rounded-xl flex items-center justify-center shrink-0',
+                              isCollected
+                                ? 'bg-success/15 border border-success/25'
+                                : 'bg-primary/15 border border-primary/25'
+                            )}>
+                              {getEvidenceIcon(evidence.type)}
+                            </div>
+                            <div className="flex flex-col items-end gap-1">
+                              {isCollected ? (
+                                <span className="flex items-center gap-1 text-xs font-semibold text-success bg-success/15 border border-success/30 px-2 py-0.5 rounded-full">
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  Collected
+                                </span>
+                              ) : (
+                                <span className="flex items-center gap-1 text-xs text-textMuted bg-surfaceLight/60 border border-border/50 px-2 py-0.5 rounded-full group-hover:border-primary/40 group-hover:text-primary transition-colors">
+                                  <Lock className="w-3 h-3" />
+                                  Collect
+                                </span>
+                              )}
+                              <span className={cn(
+                                'text-[10px] px-2 py-0.5 rounded-full border font-medium',
+                                isCollected
+                                  ? 'bg-primary/10 border-primary/20 text-primary/80'
+                                  : 'bg-primary/10 border-primary/20 text-primary'
+                              )}>
+                                {evidence.type}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Evidence name */}
+                          <h3 className={cn(
+                            'font-semibold text-sm mb-1.5 leading-snug',
+                            isCollected ? 'text-text/70' : 'text-text'
+                          )}>
+                            {evidence.name}
+                          </h3>
+
+                          {/* Description */}
+                          <p className={cn(
+                            'text-xs leading-relaxed',
+                            isCollected ? 'text-textMuted/70' : 'text-textMuted'
+                          )}>
+                            {evidence.description}
+                          </p>
+                        </div>
+
+                        {/* Bottom accent bar */}
+                        <div className={cn(
+                          'h-0.5 w-full',
+                          isCollected
+                            ? 'bg-gradient-to-r from-success/40 via-success/60 to-success/40'
+                            : 'bg-gradient-to-r from-transparent via-primary/20 to-transparent group-hover:via-primary/40 transition-colors'
+                        )} />
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
               </div>
             </div>
           )}
@@ -710,4 +809,20 @@ function getEmotionalStateColor(state?: string): string {
     case 'hostile': return 'bg-red-600/20 text-red-500';
     default: return 'bg-gray-500/20 text-gray-400';
   }
+}
+
+function getEvidenceIcon(type: string): ReactNode {
+  const cls = 'w-5 h-5 text-primary';
+  const t = (type ?? '').toLowerCase();
+  if (t.includes('fingerprint') || t.includes('print'))    return <Fingerprint className={cls} />;
+  if (t.includes('photo') || t.includes('camera') || t.includes('image')) return <Camera className={cls} />;
+  if (t.includes('chemical') || t.includes('substance') || t.includes('toxin') || t.includes('drug')) return <FlaskConical className={cls} />;
+  if (t.includes('document') || t.includes('letter') || t.includes('note') || t.includes('report')) return <Scroll className={cls} />;
+  if (t.includes('dna') || t.includes('blood') || t.includes('biological') || t.includes('tissue')) return <Dna className={cls} />;
+  if (t.includes('weapon') || t.includes('tool') || t.includes('knife') || t.includes('gun'))  return <Wrench className={cls} />;
+  if (t.includes('digital') || t.includes('phone') || t.includes('computer') || t.includes('device')) return <Microscope className={cls} />;
+  if (t.includes('book') || t.includes('journal') || t.includes('diary')) return <BookOpen className={cls} />;
+  if (t.includes('security') || t.includes('badge') || t.includes('key'))  return <Shield className={cls} />;
+  if (t.includes('physical') || t.includes('object') || t.includes('item')) return <Package className={cls} />;
+  return <Package className={cls} />;
 }
