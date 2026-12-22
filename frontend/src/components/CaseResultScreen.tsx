@@ -239,15 +239,15 @@ export default function CaseResultScreen({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.6 }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden"
+          className="fixed inset-0 z-[9999] overflow-y-auto"
           style={{
             background: isVictory
               ? 'radial-gradient(ellipse at 50% 20%, #1a1200 0%, #0a0800 40%, #000000 100%)'
               : 'radial-gradient(ellipse at 50% 20%, #1a0000 0%, #0d0000 40%, #000000 100%)',
           }}
         >
-          {/* ── Particle field ── */}
-          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          {/* ── Particle field (fixed background layer) ── */}
+          <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
             {particles.map(p => (
               <motion.div
                 key={p.id}
@@ -278,9 +278,9 @@ export default function CaseResultScreen({
             ))}
           </div>
 
-          {/* ── Light rays (victory) or vignette (defeat) ── */}
+          {/* ── Light rays / vignette (fixed background layer) ── */}
           {isVictory ? (
-            <div className="absolute inset-0 pointer-events-none overflow-hidden">
+            <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
               {[0, 60, 120, 180, 240, 300].map((deg, i) => (
                 <motion.div
                   key={i}
@@ -299,19 +299,22 @@ export default function CaseResultScreen({
             </div>
           ) : (
             <motion.div
-              className="absolute inset-0 pointer-events-none"
+              className="fixed inset-0 pointer-events-none z-0"
               style={{ background: 'radial-gradient(ellipse at center, transparent 40%, rgba(100,0,0,0.5) 100%)' }}
               animate={{ opacity: [0.5, 0.9, 0.5] }}
               transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
             />
           )}
 
+          {/* ── Scrollable content wrapper ── */}
+          <div className="relative z-10 min-h-screen flex items-start justify-center py-8 px-4">
+
           {/* ── Main card ── */}
           <motion.div
             initial={{ scale: 0.7, opacity: 0, y: 60 }}
             animate={{ scale: 1,   opacity: 1, y: 0 }}
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}
-            className="relative z-10 w-full max-w-lg mx-4 rounded-3xl overflow-hidden"
+            className="relative w-full max-w-lg rounded-3xl overflow-hidden"
             style={{
               background: isVictory
                 ? 'linear-gradient(160deg, #1a1200 0%, #0a0800 60%, #050300 100%)'
@@ -580,6 +583,9 @@ export default function CaseResultScreen({
               transition={{ duration: 2.5, repeat: Infinity, delay: 1 }}
             />
           </motion.div>
+
+          {/* close scrollable content wrapper */}
+          </div>
         </motion.div>
       )}
     </AnimatePresence>
