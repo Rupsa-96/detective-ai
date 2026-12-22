@@ -314,11 +314,14 @@ export default function GameInterface() {
           ...currentCase!,
           status: data.correct ? 'solved' : 'failed',
         });
-        // Show cinematic result screen for definitive outcomes
-        setTimeout(() => setShowResultScreen(true), 400);
       } else {
+        // Wrong accusation but retries remain — clear suspect selection
         setSelectedAccusationSuspect(null);
       }
+
+      // Show result screen for every outcome: victory, case-closed defeat,
+      // AND wrong-accusation-with-retry (shows defeat screen with TRY AGAIN)
+      setTimeout(() => setShowResultScreen(true), 400);
 
       await refreshInvestigationStatus();
     } catch (error: any) {
@@ -399,7 +402,7 @@ export default function GameInterface() {
           }
           onPlayNext={() => { setShowResultScreen(false); navigate('/dashboard'); }}
           onViewReport={() => { setShowResultScreen(false); setActiveTab('evidence'); }}
-          onDashboard={() => navigate('/dashboard')}
+          onDashboard={() => { setShowResultScreen(false); navigate('/dashboard'); }}
           onTryAgain={() => {
             setShowResultScreen(false);
             setSelectedAccusationSuspect(null);
