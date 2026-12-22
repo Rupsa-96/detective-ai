@@ -18,6 +18,7 @@ import CrimeBoard from '../components/CrimeBoard';
 import AccusationPanel from '../components/AccusationPanel';
 import InvestigationHints from '../components/InvestigationHints';
 import InterrogationScene from '../components/InterrogationScene';
+import CaseResultScreen from '../components/CaseResultScreen';
 
 const PLAY_TIME_INTERVAL_SEC = 15;
 
@@ -30,6 +31,7 @@ export default function GameInterface() {
   const setCurrentCase = useGameStore((s) => s.setCurrentCase);
   const setPlayer = useGameStore((s) => s.setPlayer);
   const setError = useGameStore((s) => s.setError);
+  const player = useGameStore((s) => s.player);
   const [activeTab, setActiveTab] = useState<'investigation' | 'interrogation' | 'board' | 'evidence' | 'timeline'>('investigation');
   const [selectedNPC, setSelectedNPC] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
@@ -46,6 +48,8 @@ export default function GameInterface() {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const loadedGameIdRef = useRef<string | null>(null);
   const playTimeRef = useRef<number>(0);
+  // Result screen — shown after a definitive accusation outcome
+  const [showResultScreen, setShowResultScreen] = useState(false);
   // Interrogation in-chat notifications
   const [contradictionAlert, setContradictionAlert] = useState<string | null>(null);
   const [clueFoundAlert, setClueFoundAlert] = useState<string | null>(null);
@@ -310,6 +314,8 @@ export default function GameInterface() {
           ...currentCase!,
           status: data.correct ? 'solved' : 'failed',
         });
+        // Show cinematic result screen for definitive outcomes
+        setTimeout(() => setShowResultScreen(true), 400);
       } else {
         setSelectedAccusationSuspect(null);
       }
@@ -373,6 +379,35 @@ export default function GameInterface() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
+
+      {/* ── Cinematic result screen overlay ── */}
+      {showResultScreen && accusationResult && (
+        <CaseResultScreen
+          result={accusationResult}
+          caseTitle={currentCase.title}
+          caseLocation={`${currentCase.location}, ${currentCase.country}`}
+          discoveredClues={currentGame.discoveredClues.length}
+          totalClues={currentCase.clues.length}
+          collectedEvidence={currentGame.collectedEvidence.length}
+          playerRank={player?.reputation?.rank ?? 'Rookie'}
+          canRetry={accusationResult.canRetry && !accusationResult.correct}
+          revealCriminal={!accusationResult.canRetry}
+          criminalName={
+            !accusationResult.canRetry
+              ? currentCase.suspects.find(s => s.id === currentCase.solution?.culpritId)?.name
+              : undefined
+          }
+          onPlayNext={() => { setShowResultScreen(false); navigate('/dashboard'); }}
+          onViewReport={() => { setShowResultScreen(false); setActiveTab('evidence'); }}
+          onDashboard={() => navigate('/dashboard')}
+          onTryAgain={() => {
+            setShowResultScreen(false);
+            setSelectedAccusationSuspect(null);
+            setAccusationResult(null);
+          }}
+          onReviewEvidence={() => { setShowResultScreen(false); setActiveTab('evidence'); }}
+        />
+      )}
       <header className="glass-card m-4 p-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <button onClick={() => navigate('/dashboard')} className="glass-button p-2">
