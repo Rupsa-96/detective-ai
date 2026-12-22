@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+﻿import { useEffect, useState, useCallback, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -7,8 +7,7 @@ import {
   Save, Lightbulb, ArrowLeft, Loader2,
   Fingerprint, Camera, FlaskConical, Scroll, Package,
   Dna, Wrench, BookOpen, Shield, Microscope,
-  CheckCircle2, Lock, User, AlertTriangle, Zap,
-  ChevronDown, ChevronUp, Send,
+  CheckCircle2, Lock,
 } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/utils';
@@ -18,6 +17,7 @@ import { InterrogationMessage, InvestigationStatus, AccusationResult, Contextual
 import CrimeBoard from '../components/CrimeBoard';
 import AccusationPanel from '../components/AccusationPanel';
 import InvestigationHints from '../components/InvestigationHints';
+import InterrogationScene from '../components/InterrogationScene';
 
 const PLAY_TIME_INTERVAL_SEC = 15;
 
@@ -174,7 +174,7 @@ export default function GameInterface() {
         await refreshInvestigationStatus();
         success = true;
 
-        // ── Detect newly discovered clues ──────────────────────────────
+        // â”€â”€ Detect newly discovered clues â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         if (data.gameState) {
           const newClues = (data.gameState.discoveredClues as string[]).filter(
             id => !prevDiscoveredCluesRef.current.includes(id)
@@ -187,7 +187,7 @@ export default function GameInterface() {
           prevDiscoveredCluesRef.current = data.gameState.discoveredClues as string[];
         }
 
-        // ── Detect contradiction (exposed lie) ─────────────────────────
+        // â”€â”€ Detect contradiction (exposed lie) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         if (selectedNPC && currentCase) {
           const updatedNpc = [...currentCase.suspects, ...currentCase.witnesses]
             .find(n => n.id === selectedNPC);
@@ -381,7 +381,7 @@ export default function GameInterface() {
           <div>
             <h1 className="text-xl font-bold gradient-text">{currentCase.title}</h1>
             <p className="text-sm text-textMuted">
-              {currentCase.location} · {currentCase.country}
+              {currentCase.location} Â· {currentCase.country}
             </p>
           </div>
         </div>
@@ -407,11 +407,11 @@ export default function GameInterface() {
             <h3 className="text-lg font-semibold mb-2">Victim Profile</h3>
             <div className="space-y-1 text-sm">
               <p><span className="font-semibold">{currentCase.victim?.name || currentCase.victimName}</span></p>
-              <p className="text-textMuted">{currentCase.victim?.age || 'Unknown'} Years · {currentCase.victim?.gender || 'Unknown'}</p>
+              <p className="text-textMuted">{currentCase.victim?.age || 'Unknown'} Years Â· {currentCase.victim?.gender || 'Unknown'}</p>
               <p className="text-textMuted">{currentCase.victim?.occupation || 'Unknown'}</p>
               <p className="text-textMuted">{currentCase.victim?.city || currentCase.location}</p>
               {currentCase.victim?.relationships && currentCase.victim.relationships.length > 0 && (
-                <p className="text-textMuted">{currentCase.victim.relationships.join(' · ')}</p>
+                <p className="text-textMuted">{currentCase.victim.relationships.join(' Â· ')}</p>
               )}
               <p className="text-textMuted italic mt-2">{currentCase.victim?.background || currentCase.victimDetails}</p>
               {currentCase.victim?.lifestyle && (
@@ -434,9 +434,9 @@ export default function GameInterface() {
       )}
 
       <div className="flex-1 flex overflow-hidden p-4 gap-4">
-        {/* ── Sidebar ─────────────────────────────────────────── */}
+        {/* â”€â”€ Sidebar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
         <nav className="glass-card flex flex-col w-72 lg:w-80 shrink-0 overflow-hidden">
-          {/* Tab navigation – fixed at top */}
+          {/* Tab navigation â€“ fixed at top */}
           <div className="p-3 space-y-1 border-b border-border/60 shrink-0">
             {[
               { id: 'investigation', icon: Search,       label: 'Investigation' },
@@ -468,7 +468,7 @@ export default function GameInterface() {
             ))}
           </div>
 
-          {/* Accusation panel – scrollable */}
+          {/* Accusation panel â€“ scrollable */}
           <div className="flex-1 overflow-y-auto custom-scrollbar sidebar-scrollbar px-3 py-3 min-h-0">
             <AccusationPanel
               status={investigationStatus}
@@ -510,7 +510,7 @@ export default function GameInterface() {
                     </div>
                     <h3 className="font-semibold mb-2">{clue.name}</h3>
                     <p className="text-sm text-textMuted">{clue.description}</p>
-                    <p className="text-xs text-textMuted mt-2">📍 {clue.location}</p>
+                    <p className="text-xs text-textMuted mt-2">ðŸ“ {clue.location}</p>
                   </motion.div>
                 ))}
               </div>
@@ -521,300 +521,93 @@ export default function GameInterface() {
             <div className="flex flex-col gap-5">
               <h2 className="text-2xl font-bold">Interrogation Room</h2>
 
-              {/* ── NPC Profile Cards Grid ──────────────────────────────── */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {/* â”€â”€ NPC selection grid â”€â”€ */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                 {allNPCs.map((npc, idx) => {
                   const isSuspect = 'alibi' in npc;
                   const isSelected = selectedNPC === npc.id;
                   const wasInterviewed = currentGame.interviewedNPCs.includes(npc.id);
                   const msgCount = currentGame.interrogationHistory[npc.id]?.length ?? 0;
                   const hasExposedLies = isSuspect && (npc as any).exposedLies?.length > 0;
-
                   return (
-                    <motion.div
+                    <motion.button
                       key={npc.id}
-                      initial={{ opacity: 0, y: 16 }}
+                      initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: idx * 0.05 }}
+                      transition={{ delay: idx * 0.04 }}
                       onClick={() => handleSelectNPC(npc.id)}
                       className={cn(
-                        'relative rounded-2xl border cursor-pointer transition-all duration-200 overflow-hidden group',
+                        'relative rounded-2xl border p-3 text-left transition-all duration-200 overflow-hidden',
                         isSelected
                           ? 'border-primary bg-gradient-to-br from-primary/15 to-accent/10 shadow-lg shadow-primary/20'
-                          : 'border-border/60 bg-gradient-to-br from-surfaceLight/70 to-surface/60 hover:border-primary/40 hover:shadow-md hover:shadow-primary/10'
+                          : 'border-border/60 bg-gradient-to-br from-surfaceLight/70 to-surface/60 hover:border-primary/40'
                       )}
                     >
-                      {/* Top colour strip */}
-                      <div className={cn(
-                        'h-1 w-full',
+                      <div className={cn('h-0.5 w-full mb-2',
                         isSuspect
                           ? hasExposedLies ? 'bg-gradient-to-r from-red-500 to-orange-400' : 'bg-gradient-to-r from-red-500/60 to-red-400/40'
                           : 'bg-gradient-to-r from-blue-500/60 to-cyan-400/40'
                       )} />
-
-                      <div className="p-4">
-                        {/* Avatar + name row */}
-                        <div className="flex items-start gap-3 mb-3">
-                          <div className={cn(
-                            'w-11 h-11 rounded-xl flex items-center justify-center shrink-0 text-lg font-bold',
-                            isSuspect ? 'bg-red-500/20 border border-red-500/30 text-red-400' : 'bg-blue-500/20 border border-blue-500/30 text-blue-400'
-                          )}>
-                            {npc.name.charAt(0)}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className="font-semibold text-sm leading-tight">{npc.name}</h3>
-                              {hasExposedLies && (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-red-500/20 border border-red-500/30 text-red-400 font-bold uppercase tracking-wide">
-                                  Liar
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-textMuted truncate">{npc.occupation}</p>
-                            {npc.age && <p className="text-[10px] text-textMuted/70">Age {npc.age}</p>}
-                          </div>
-                        </div>
-
-                        {/* Relationship / testimony snippet */}
-                        {isSuspect && (npc as any).relationshipToVictim && (
-                          <p className="text-[11px] text-textMuted mb-2 leading-relaxed line-clamp-2 italic border-l-2 border-primary/30 pl-2">
-                            {(npc as any).relationshipToVictim}
-                          </p>
-                        )}
-                        {!isSuspect && (npc as any).testimony && (
-                          <p className="text-[11px] text-textMuted mb-2 leading-relaxed line-clamp-2 italic border-l-2 border-blue-400/30 pl-2">
-                            {(npc as any).testimony}
-                          </p>
-                        )}
-
-                        {/* Personality */}
-                        {npc.personality && (
-                          <p className="text-[11px] text-textMuted/80 mb-3 italic truncate">{npc.personality}</p>
-                        )}
-
-                        {/* Status row */}
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className={cn('text-[10px] px-2 py-0.5 rounded-full border', getEmotionalStateColor(npc.emotionalState?.current))}>
-                            {npc.emotionalState?.current ?? 'calm'}
-                          </span>
-                          <span className={cn(
-                            'text-[10px] px-2 py-0.5 rounded-full border',
-                            isSuspect ? 'border-red-500/30 bg-red-500/10 text-red-400' : 'border-blue-500/30 bg-blue-500/10 text-blue-400'
-                          )}>
-                            {isSuspect ? 'Suspect' : 'Witness'}
-                          </span>
-                          {wasInterviewed && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full border border-success/30 bg-success/10 text-success">
-                              {msgCount} msg{msgCount !== 1 ? 's' : ''}
-                            </span>
-                          )}
-                        </div>
+                      <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center text-base font-bold mb-2',
+                        isSuspect ? 'bg-red-500/20 border border-red-500/30 text-red-400' : 'bg-blue-500/20 border border-blue-500/30 text-blue-400'
+                      )}>
+                        {npc.name.charAt(0)}
                       </div>
-
-                      {/* Selected overlay indicator */}
-                      {isSelected && (
-                        <div className="absolute top-2 right-2">
-                          <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                        </div>
-                      )}
-                    </motion.div>
+                      <p className="text-xs font-semibold leading-tight truncate">{npc.name}</p>
+                      <p className="text-[10px] text-textMuted truncate">{npc.occupation}</p>
+                      <div className="flex items-center gap-1 mt-1 flex-wrap">
+                        <span className={cn('text-[9px] px-1.5 py-0.5 rounded-full border', getEmotionalStateColor(npc.emotionalState?.current))}>
+                          {npc.emotionalState?.current ?? 'calm'}
+                        </span>
+                        {wasInterviewed && (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full border border-success/30 bg-success/10 text-success">
+                            {msgCount}â†©
+                          </span>
+                        )}
+                        {hasExposedLies && (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-orange-500/20 border border-orange-500/30 text-orange-400">âš </span>
+                        )}
+                      </div>
+                      {isSelected && <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary animate-pulse" />}
+                    </motion.button>
                   );
                 })}
               </div>
 
-              {/* ── Chat Interface ──────────────────────────────────────── */}
+              {/* â”€â”€ Cinematic interrogation scene â”€â”€ */}
               <AnimatePresence mode="wait">
-                {selectedNPC && selectedNpcData && (
-                  <motion.div
+                {selectedNPC && selectedNpcData ? (
+                  <InterrogationScene
                     key={selectedNPC}
-                    initial={{ opacity: 0, y: 24 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.25 }}
-                    className="rounded-2xl border border-border/60 bg-gradient-to-br from-surfaceLight/80 to-surface/60 overflow-hidden"
+                    npc={selectedNpcData}
+                    dialogue={selectedNpcDialogue}
+                    collectedEvidence={collectedEvidence}
+                    isInterviewing={isInterviewing}
+                    question={question}
+                    approach={approach}
+                    selectedEvidence={selectedEvidence}
+                    caseClosed={caseClosed}
+                    contradictionAlert={contradictionAlert}
+                    clueFoundAlert={clueFoundAlert}
+                    chatEndRef={chatEndRef}
+                    onQuestion={setQuestion}
+                    onApproach={setApproach}
+                    onEvidence={setSelectedEvidence}
+                    onAsk={handleInterview}
+                  />
+                ) : (
+                  <motion.div
+                    key="empty"
+                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                    className="text-center py-16 text-textMuted"
                   >
-                    {/* Profile header */}
-                    <SuspectProfileHeader npc={selectedNpcData} wasInterviewed={currentGame.interviewedNPCs.includes(selectedNPC)} />
-
-                    {/* In-chat notifications */}
-                    <div className="px-4 space-y-2">
-                      <AnimatePresence>
-                        {contradictionAlert && (
-                          <motion.div
-                            key="contradiction"
-                            initial={{ opacity: 0, y: -8, scale: 0.97 }}
-                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                            exit={{ opacity: 0, y: -8, scale: 0.97 }}
-                            className="flex items-start gap-3 px-4 py-3 rounded-xl bg-red-500/15 border border-red-500/40 text-sm"
-                          >
-                            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                            <p className="text-red-300 font-medium leading-snug">{contradictionAlert}</p>
-                          </motion.div>
-                        )}
-                        {clueFoundAlert && (
-                          <motion.div
-                            key="cluefound"
-                            initial={{ opacity: 0, y: -8, scale: 0.97 }}
-                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                            exit={{ opacity: 0, y: -8, scale: 0.97 }}
-                            className="flex items-start gap-3 px-4 py-3 rounded-xl bg-success/15 border border-success/40 text-sm"
-                          >
-                            <Zap className="w-4 h-4 text-success shrink-0 mt-0.5" />
-                            <p className="text-green-300 font-medium leading-snug">{clueFoundAlert}</p>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-
-                    {/* Chat history */}
-                    <div className="px-4 py-3 space-y-3 max-h-80 overflow-y-auto custom-scrollbar">
-                      {selectedNpcDialogue.length === 0 ? (
-                        <div className="text-center py-8">
-                          <User className="w-8 h-8 text-textMuted/40 mx-auto mb-2" />
-                          <p className="text-textMuted text-sm italic">
-                            Begin your interrogation of {selectedNpcData.name}.
-                          </p>
-                        </div>
-                      ) : (
-                        selectedNpcDialogue.map((msg, index) => (
-                          <motion.div
-                            key={index}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.02 }}
-                            className={cn(
-                              'flex gap-2 items-end',
-                              msg.type === 'player' ? 'flex-row-reverse' : 'flex-row'
-                            )}
-                          >
-                            {/* Avatar dot */}
-                            <div className={cn(
-                              'w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[11px] font-bold mb-1',
-                              msg.type === 'player'
-                                ? 'bg-primary/30 border border-primary/40 text-primary'
-                                : 'bg-surfaceLight border border-border text-textMuted'
-                            )}>
-                              {msg.type === 'player' ? '🕵' : selectedNpcData.name.charAt(0)}
-                            </div>
-
-                            <div className={cn(
-                              'max-w-[75%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed',
-                              msg.type === 'player'
-                                ? 'bg-primary/20 border border-primary/25 rounded-br-sm text-text'
-                                : 'bg-surfaceLight/80 border border-border/60 rounded-bl-sm text-text'
-                            )}>
-                              <p className="text-[10px] font-semibold mb-1 opacity-70">
-                                {msg.type === 'player' ? 'You' : selectedNpcData.name}
-                              </p>
-                              <p>{msg.content}</p>
-                              {msg.emotionalReaction && msg.type === 'npc' && (
-                                <p className={cn(
-                                  'text-[10px] mt-1.5 italic capitalize px-2 py-0.5 rounded-full inline-block',
-                                  getEmotionalStateColor(msg.emotionalReaction)
-                                )}>
-                                  {msg.emotionalReaction}
-                                </p>
-                              )}
-                              {msg.timestamp && (
-                                <p className="text-[9px] text-textMuted/50 mt-1 text-right">
-                                  {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                </p>
-                              )}
-                            </div>
-                          </motion.div>
-                        ))
-                      )}
-                      <div ref={chatEndRef} />
-                    </div>
-
-                    {/* Input area */}
-                    <div className="border-t border-border/40 p-4 space-y-3">
-                      {/* Evidence selector */}
-                      {collectedEvidence.length > 0 && (
-                        <div className="flex items-center gap-2">
-                          <label className="text-[11px] text-textMuted shrink-0">Present:</label>
-                          <select
-                            value={selectedEvidence || ''}
-                            onChange={(e) => setSelectedEvidence(e.target.value || null)}
-                            className="glass-input flex-1 text-xs py-1.5"
-                            style={{ backgroundColor: 'rgba(18,18,26,0.9)', color: '#e2e8f0' }}
-                          >
-                            <option value="" style={{ backgroundColor: '#0c0c12', color: '#e2e8f0' }}>No evidence</option>
-                            {collectedEvidence.map(ev => (
-                              <option key={ev.id} value={ev.id} style={{ backgroundColor: '#0c0c12', color: '#e2e8f0' }}>{ev.name}</option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-
-                      {/* Approach toggles */}
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] text-textMuted shrink-0">Approach:</span>
-                        <div className="flex gap-1.5">
-                          {([
-                            { key: 'neutral',    label: 'Neutral',     color: 'border-primary/40 bg-primary/10 text-primary' },
-                            { key: 'aggressive', label: 'Aggressive',  color: 'border-red-500/40 bg-red-500/10 text-red-400' },
-                            { key: 'empathetic', label: 'Empathetic',  color: 'border-green-500/40 bg-green-500/10 text-green-400' },
-                          ] as const).map(a => (
-                            <button
-                              key={a.key}
-                              onClick={() => setApproach(a.key)}
-                              className={cn(
-                                'px-2.5 py-1 rounded-lg text-[11px] border font-medium transition-all',
-                                approach === a.key
-                                  ? a.color
-                                  : 'border-border/50 text-textMuted hover:border-border'
-                              )}
-                            >
-                              {a.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Question input row */}
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={question}
-                          onChange={(e) => setQuestion(e.target.value)}
-                          onKeyPress={(e) => e.key === 'Enter' && handleInterview()}
-                          placeholder={`Ask ${selectedNpcData.name} a question…`}
-                          className="glass-input flex-1 text-sm"
-                          style={{ backgroundColor: 'rgba(18,18,26,0.9)', color: '#e2e8f0' }}
-                          disabled={isInterviewing}
-                        />
-                        <button
-                          onClick={handleInterview}
-                          disabled={!question.trim() || isInterviewing}
-                          className={cn(
-                            'flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all',
-                            question.trim() && !isInterviewing
-                              ? 'bg-gradient-to-r from-primary/30 to-accent/30 border border-primary/40 text-white hover:from-primary/40 hover:to-accent/40'
-                              : 'opacity-40 cursor-not-allowed border border-border text-textMuted'
-                          )}
-                        >
-                          {isInterviewing
-                            ? <Loader2 className="w-4 h-4 animate-spin" />
-                            : <Send className="w-4 h-4" />
-                          }
-                          {isInterviewing ? 'Asking…' : 'Ask'}
-                        </button>
-                      </div>
-                    </div>
+                    <MessageSquare className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                    <p className="text-sm">Select a suspect or witness above to begin interrogation.</p>
                   </motion.div>
                 )}
               </AnimatePresence>
-
-              {!selectedNPC && (
-                <div className="text-center py-12 text-textMuted">
-                  <MessageSquare className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                  <p className="text-sm">Select a suspect or witness above to begin interrogation.</p>
-                </div>
-              )}
             </div>
           )}
-
           {activeTab === 'board' && (
             <CrimeBoard
               clues={currentCase.clues}
@@ -962,11 +755,11 @@ export default function GameInterface() {
                       <div className="flex items-center gap-2 mb-2">
                         <span className="font-mono text-sm text-primary">{event.time}</span>
                         {event.verified && (
-                          <span className="text-xs text-success">✓ Verified</span>
+                          <span className="text-xs text-success">âœ“ Verified</span>
                         )}
                       </div>
                       <p className="mb-2">{event.description}</p>
-                      <p className="text-sm text-textMuted">📍 {event.location}</p>
+                      <p className="text-sm text-textMuted">ðŸ“ {event.location}</p>
                       <div className="flex gap-2 mt-2 flex-wrap">
                         {event.participants.map((participant) => (
                           <span key={participant} className="text-xs px-2 py-1 bg-surfaceLight rounded">
@@ -1023,133 +816,4 @@ function getEvidenceIcon(type: string): ReactNode {
   if (t.includes('security') || t.includes('badge') || t.includes('key'))  return <Shield className={cls} />;
   if (t.includes('physical') || t.includes('object') || t.includes('item')) return <Package className={cls} />;
   return <Package className={cls} />;
-}
-
-/* ─────────────────────────────────────────────────────────────────────────
-   SuspectProfileHeader
-   Collapsible detailed profile shown at top of the chat panel.
-   Receives the full Suspect or Witness object (typed as any to stay safe).
-───────────────────────────────────────────────────────────────────────── */
-function SuspectProfileHeader({ npc, wasInterviewed }: { npc: any; wasInterviewed: boolean }) {
-  const [expanded, setExpanded] = useState(false);
-  const isSuspect = 'alibi' in npc;
-
-  return (
-    <div className={cn(
-      'border-b border-border/40',
-      isSuspect ? 'bg-gradient-to-r from-red-500/8 to-transparent' : 'bg-gradient-to-r from-blue-500/8 to-transparent'
-    )}>
-      {/* Always-visible summary row */}
-      <div className="flex items-center gap-3 px-4 py-3">
-        <div className={cn(
-          'w-12 h-12 rounded-xl flex items-center justify-center text-xl font-bold shrink-0',
-          isSuspect ? 'bg-red-500/20 border border-red-500/30 text-red-400' : 'bg-blue-500/20 border border-blue-500/30 text-blue-400'
-        )}>
-          {npc.name.charAt(0)}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-bold text-base leading-tight">{npc.name}</h3>
-            <span className={cn(
-              'text-[10px] px-2 py-0.5 rounded-full border font-semibold uppercase tracking-wide',
-              isSuspect ? 'border-red-500/30 bg-red-500/10 text-red-400' : 'border-blue-500/30 bg-blue-500/10 text-blue-400'
-            )}>
-              {isSuspect ? 'Suspect' : 'Witness'}
-            </span>
-            {wasInterviewed && (
-              <span className="text-[10px] px-2 py-0.5 rounded-full border border-success/30 bg-success/10 text-success">
-                Previously interviewed
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-textMuted truncate">{npc.occupation}{npc.age ? ` · Age ${npc.age}` : ''}</p>
-          {isSuspect && npc.relationshipToVictim && (
-            <p className="text-[11px] text-primary/80 truncate">{npc.relationshipToVictim}</p>
-          )}
-        </div>
-        <button
-          onClick={() => setExpanded(v => !v)}
-          className="shrink-0 p-1.5 rounded-lg hover:bg-surfaceLight/60 text-textMuted transition-colors"
-          aria-label={expanded ? 'Collapse profile' : 'Expand profile'}
-        >
-          {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-        </button>
-      </div>
-
-      {/* Expanded detail section */}
-      <AnimatePresence>
-        {expanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="overflow-hidden"
-          >
-            <div className="px-4 pb-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              {npc.personality && (
-                <div className="col-span-full p-2.5 rounded-xl bg-surfaceLight/50 border border-border/40">
-                  <p className="text-textMuted font-semibold uppercase tracking-wide text-[10px] mb-1">Personality</p>
-                  <p className="text-text/80 italic leading-relaxed">{npc.personality}</p>
-                </div>
-              )}
-              {isSuspect && npc.alibi && (
-                <div className="p-2.5 rounded-xl bg-surfaceLight/50 border border-border/40">
-                  <p className="text-textMuted font-semibold uppercase tracking-wide text-[10px] mb-1">Alibi</p>
-                  <p className="text-text/80 leading-relaxed">{npc.alibi}</p>
-                </div>
-              )}
-              {isSuspect && npc.appearance && (
-                <div className="p-2.5 rounded-xl bg-surfaceLight/50 border border-border/40">
-                  <p className="text-textMuted font-semibold uppercase tracking-wide text-[10px] mb-1">Appearance</p>
-                  <p className="text-text/80 leading-relaxed">{npc.appearance}</p>
-                </div>
-              )}
-              {!isSuspect && npc.location && (
-                <div className="p-2.5 rounded-xl bg-surfaceLight/50 border border-border/40">
-                  <p className="text-textMuted font-semibold uppercase tracking-wide text-[10px] mb-1">Location</p>
-                  <p className="text-text/80 leading-relaxed">{npc.location}</p>
-                </div>
-              )}
-              {!isSuspect && npc.testimony && (
-                <div className="col-span-full p-2.5 rounded-xl bg-surfaceLight/50 border border-border/40">
-                  <p className="text-textMuted font-semibold uppercase tracking-wide text-[10px] mb-1">Testimony</p>
-                  <p className="text-text/80 italic leading-relaxed">{npc.testimony}</p>
-                </div>
-              )}
-              {isSuspect && npc.exposedLies && npc.exposedLies.length > 0 && (
-                <div className="col-span-full p-2.5 rounded-xl bg-red-500/10 border border-red-500/30">
-                  <p className="text-red-400 font-semibold uppercase tracking-wide text-[10px] mb-1">
-                    ⚠ Exposed Contradictions ({npc.exposedLies.length})
-                  </p>
-                  <ul className="space-y-1">
-                    {npc.exposedLies.map((lie: string, i: number) => (
-                      <li key={i} className="text-red-300 leading-relaxed">· {lie}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {isSuspect && npc.relationships && npc.relationships.length > 0 && (
-                <div className="col-span-full p-2.5 rounded-xl bg-surfaceLight/50 border border-border/40">
-                  <p className="text-textMuted font-semibold uppercase tracking-wide text-[10px] mb-2">Known Relationships</p>
-                  <div className="space-y-1">
-                    {npc.relationships.map((rel: any, i: number) => (
-                      <div key={i} className="flex items-start gap-2">
-                        <span className="text-primary/70 shrink-0">·</span>
-                        <span className="text-text/80">
-                          <span className="font-medium">{rel.targetName}</span>
-                          {rel.relationship ? ` — ${rel.relationship}` : ''}
-                          {rel.detail ? <span className="text-textMuted italic"> ({rel.detail})</span> : ''}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
 }
